@@ -35,6 +35,8 @@ basic.forever(function () {
     }
 })
 // NEW: send every sprite position and the score to the website
+// 9600 baud: slower, but the micro:bit V1 drops characters at 115200.
+serial.setBaudRate(BaudRate.BaudRate9600)
 basic.forever(function () {
     // One short line: nine numbers with commas, then a new line.
     // (serial.writeNumbers pads the line with spaces and the micro:bit V1
