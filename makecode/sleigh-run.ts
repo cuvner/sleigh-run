@@ -36,16 +36,17 @@ basic.forever(function () {
 })
 // NEW: send every sprite position and the score to the website
 basic.forever(function () {
-    serial.writeNumbers([
-    Santa.get(LedSpriteProperty.X),
-    Santa.get(LedSpriteProperty.Y),
-    Present.get(LedSpriteProperty.X),
-    Present.get(LedSpriteProperty.Y),
-    Chimney.get(LedSpriteProperty.X),
-    Chimney.get(LedSpriteProperty.Y),
-    Reindeer.get(LedSpriteProperty.X),
-    Reindeer.get(LedSpriteProperty.Y),
-    game.score()
-    ])
+    // One short line: nine numbers with commas, then a new line.
+    // (serial.writeNumbers pads the line with spaces and the micro:bit V1
+    // drops characters from long lines, so we build the line ourselves.)
+    serial.writeString("" + Santa.get(LedSpriteProperty.X)
+        + "," + Santa.get(LedSpriteProperty.Y)
+        + "," + Present.get(LedSpriteProperty.X)
+        + "," + Present.get(LedSpriteProperty.Y)
+        + "," + Chimney.get(LedSpriteProperty.X)
+        + "," + Chimney.get(LedSpriteProperty.Y)
+        + "," + Reindeer.get(LedSpriteProperty.X)
+        + "," + Reindeer.get(LedSpriteProperty.Y)
+        + "," + game.score() + "\n")
     basic.pause(20)
 })
