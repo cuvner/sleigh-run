@@ -30,7 +30,7 @@ santaX,santaY,presentX,presentY,chimneyX,chimneyY,reindeerX,reindeerY,score
 
 All positions are 0 to 4.
 
-> There is a small bug left in the program on purpose. The score check happens after a 500 ms pause and only compares the x position. See if you can spot why that matters, and how you would fix it.
+> Where is the score check? It runs the moment the present reaches the bottom row, before the 500 ms pause. Try moving it after the pause and see what goes wrong.
 
 ## Connecting the micro:bit to the web page
 
@@ -51,4 +51,4 @@ If you have no micro:bit to hand, press **DEMO MODE**. The same game runs in the
 
 ## Testing
 
-Open `index.html` in Chrome and press **DEMO MODE**. Press Space when the chimney is at the far right. The score should go to 0001.
+Open `index.html` in Chrome and press **DEMO MODE**. Press Space when the chimney is one cell in from the right. The present takes 800 ms to fall and the chimney arrives under Santa in that time. The score should go to 0001.

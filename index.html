@@ -123,12 +123,13 @@ const MAKECODE = `input.onButtonPressed(Button.AB, function () {
         basic.pause(200)
         Present.change(LedSpriteProperty.Y, 1)
     }
+    // Check the chimney the moment the present lands, before the pause.
+    if (Present.get(LedSpriteProperty.X) == Chimney.get(LedSpriteProperty.X)) {
+        game.addScore(1)
+    }
     if (Present.get(LedSpriteProperty.Y) == 4) {
         basic.pause(500)
         Present.set(LedSpriteProperty.Y, Santa.get(LedSpriteProperty.Y))
-    }
-    if (Present.get(LedSpriteProperty.X) == Chimney.get(LedSpriteProperty.X)) {
-        game.addScore(1)
     }
 })
 let Reindeer: game.LedSprite = null
@@ -515,8 +516,8 @@ function stopDemo(){ simId++; sim = null; }
 async function demoAB(){
   const s = sim; if (!s) return;
   for (let i = 0; i < 4; i++) { await sleep(200); s.py = clamp(s.py+1); }
+  if (s.px === s.cx) s.score += 1;                             // checked the moment it lands
   if (s.py === 4) { await sleep(500); s.py = s.sy; }
-  if (s.px === s.cx) s.score += 1;
 }
 
 /* ---------- buttons ---------- */

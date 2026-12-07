@@ -3,12 +3,13 @@ input.onButtonPressed(Button.AB, function () {
         basic.pause(200)
         Present.change(LedSpriteProperty.Y, 1)
     }
+    // Check the chimney the moment the present lands, before the pause.
+    if (Present.get(LedSpriteProperty.X) == Chimney.get(LedSpriteProperty.X)) {
+        game.addScore(1)
+    }
     if (Present.get(LedSpriteProperty.Y) == 4) {
         basic.pause(500)
         Present.set(LedSpriteProperty.Y, Santa.get(LedSpriteProperty.Y))
-    }
-    if (Present.get(LedSpriteProperty.X) == Chimney.get(LedSpriteProperty.X)) {
-        game.addScore(1)
     }
 })
 let Reindeer: game.LedSprite = null

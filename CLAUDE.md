@@ -24,7 +24,7 @@ The full MakeCode program is stored in the `MAKECODE` constant in `index.html` a
 ## Rules for changes
 
 - Keep it a single `index.html`. Students will read the source, so keep the code plain and commented.
-- Do not change the students' micro:bit program logic. The only addition is the `forever` block that writes the nine numbers. The late score check (after the 500 ms pause, x only) is known and left in on purpose as a debugging task.
+- Do not change the students' micro:bit program logic. The additions are the `forever` block that writes the nine numbers, and the score check moved to the moment the present lands (it used to run after the 500 ms pause, so presents that visibly went down the chimney often scored nothing; Chris chose to fix it rather than keep it as a debugging task).
 - The micro:bit stays the source of truth. The page must not invent score or positions.
 - Keep the look: 320x288 canvas scaled up with pixelated rendering, sprites drawn from text pixel maps, limited palette, scanlines.
 - If the protocol changes, update `MAKECODE`, `handleLine()`, the demo functions and this file together.
@@ -33,8 +33,8 @@ The full MakeCode program is stored in the `MAKECODE` constant in `index.html` a
 
 ## Testing
 
-- Open `index.html` in Chrome and press DEMO. Press Space when the chimney appears on the right. Score should go to 0001.
-- With Playwright, load the file, click `#btnDemo`, wait for `sim.cx === 4`, press Space, wait 1.5 s, then check `st.score === 1` and no console errors.
+- Open `index.html` in Chrome and press DEMO. Press Space when the chimney is one cell in from the right (x = 3): the present lands 800 ms later, by which time the chimney is at x = 2 under Santa. Score should go to 0001.
+- With Playwright, load the file, click `#btnDemo`, wait for `sim.cx === 3`, press Space, wait 1.5 s, then check `st.score === 1` and no console errors.
 - The real micro:bit link can only be tested by a person with a micro:bit plugged in. Say so plainly and do not claim it is tested.
 
 ## First task: put this on GitHub
