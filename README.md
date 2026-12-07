@@ -1,0 +1,54 @@
+# Sleigh Run
+
+A retro 8-bit Santa delivery game for Year 8 Computing.
+
+The game itself runs on a **BBC micro:bit**. The web page in this repo plugs into the micro:bit over USB and draws the game on a big pixel-art screen with sound and scrolling. The page never decides anything about the game: it only draws what the micro:bit tells it.
+
+## How the game works
+
+- Santa flies along the top row of the micro:bit's 5x5 LED grid. A reindeer bobs beside him.
+- A chimney scrolls across the bottom row.
+- Press **A+B** together to drop a present. If the present lands on the chimney, you score a point.
+
+## For students: adding the serial block
+
+Your MakeCode program already has the four sprites (Santa, Present, Chimney, Reindeer) and the A+B button. To make the website work you need to add **one more `forever` block** that sends the position of every sprite and the score down the USB cable.
+
+The full program is in [makecode/sleigh-run.ts](makecode/sleigh-run.ts). The new part is at the bottom, marked `// NEW`. You can also see it by pressing **MICRO:BIT CODE** on the web page.
+
+Steps in MakeCode:
+
+1. Open your Sleigh Run project at [makecode.microbit.org](https://makecode.microbit.org).
+2. Switch to **JavaScript** view and paste in the new `forever` block from the bottom of `sleigh-run.ts`, or build it from blocks: **Serial > serial write numbers** inside a **forever** loop, followed by **pause 50 ms**.
+3. Download the program to your micro:bit as usual.
+
+The micro:bit sends one line about every 50 ms at 115200 baud:
+
+```
+santaX,santaY,presentX,presentY,chimneyX,chimneyY,reindeerX,reindeerY,score
+```
+
+All positions are 0 to 4.
+
+> There is a small bug left in the program on purpose. The score check happens after a 500 ms pause and only compares the x position. See if you can spot why that matters, and how you would fix it.
+
+## Connecting the micro:bit to the web page
+
+1. Plug the micro:bit into the computer with a USB cable.
+2. **Close the MakeCode tab.** Only one program can talk to the micro:bit at a time.
+3. Open the web page in **Chrome or Edge** on a desktop or laptop. Safari and Firefox cannot talk to a micro:bit.
+4. Press **CONNECT MICRO:BIT** and choose the micro:bit from the list that pops up.
+5. Play the game on the micro:bit. The screen follows along.
+
+If you have no micro:bit to hand, press **DEMO MODE**. The same game runs in the browser and **Space** acts as A+B.
+
+## For teachers
+
+- The whole site is one file, `index.html`, with no build step. Students can read the source.
+- It needs a secure context (HTTPS or `localhost`) for the Web Serial API. GitHub Pages is HTTPS, so hosting it there works. Opening the file directly from disk also works in Chrome.
+- The game logic stays on the micro:bit. The page must never invent positions or score. The only addition to the students' program is the serial `forever` block.
+- `CLAUDE.md` has notes on the protocol and the rules for changes.
+
+## Testing
+
+Open `index.html` in Chrome and press **DEMO MODE**. Press Space when the chimney is at the far right. The score should go to 0001.

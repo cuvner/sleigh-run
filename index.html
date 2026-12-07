@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sleigh Run</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{
+  --night:#05050f; --panel:#12143a; --ink:#f4f4e8; --dim:#8a8fc4;
+  --red:#e4313b; --green:#2fa84f; --gold:#ffcf40; --edge:#2b2f6e;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--night);color:var(--ink);
+  font-family:"Press Start 2P","Courier New",monospace;}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px;min-height:100vh}
+.cab{width:min(96vw,calc((100vh - 210px)*320/288));min-width:300px;display:flex;flex-direction:column;gap:10px}
+.hud{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel);
+  border:4px solid var(--edge);padding:10px 12px;font-size:clamp(8px,1.6vw,13px);line-height:1.6}
+.hud h1{font-size:clamp(11px,2.2vw,18px);margin:0;color:var(--gold);text-shadow:3px 3px 0 var(--red);letter-spacing:1px}
+.stat b{display:block;color:var(--dim);font-weight:normal;font-size:.75em}
+.stat span{color:var(--ink)}
+#status.ok{color:var(--green)} #status.demo{color:var(--gold)} #status.bad{color:var(--red)}
+.screen{position:relative;width:100%;aspect-ratio:320/288;border:4px solid var(--edge);background:#000;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+.scan{position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0 3px,rgba(0,0,0,.22) 3px 4px);
+  box-shadow:inset 0 0 60px rgba(0,0,0,.55)}
+.leds{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;
+  width:clamp(34px,6vw,52px);aspect-ratio:1;padding:3px;background:#05050f;border:2px solid var(--edge);flex:none}
+.leds i{background:#3a1114;display:block}
+.leds i.on{background:#ff3b3b;box-shadow:0 0 4px #ff3b3b}
+.pop{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none;
+  font-size:clamp(10px,2.4vw,20px);opacity:0;text-shadow:3px 3px 0 #000}
+.pop.hit{color:var(--gold)} .pop.miss{color:var(--red)}
+.pop.go{animation:pop 1s steps(8) forwards}
+@keyframes pop{0%{opacity:1;top:46%}70%{opacity:1}100%{opacity:0;top:30%}}
+.overlay{position:absolute;inset:0;background:rgba(5,5,15,.86);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:16px;text-align:center;padding:16px}
+.overlay h2{margin:0;font-size:clamp(16px,4.6vw,38px);color:var(--gold);text-shadow:4px 4px 0 var(--red);line-height:1.3}
+.overlay p{margin:0;font-size:clamp(7px,1.4vw,11px);color:var(--dim);line-height:1.9;max-width:34em}
+.blink{animation:bl 1s steps(2) infinite;color:var(--ink)}
+@keyframes bl{50%{opacity:0}}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+button{font:inherit;font-size:clamp(8px,1.4vw,11px);color:var(--ink);background:var(--red);border:0;
+  padding:10px 12px;cursor:pointer;box-shadow:4px 4px 0 #000,inset -3px -3px 0 rgba(0,0,0,.3),inset 3px 3px 0 rgba(255,255,255,.25)}
+button.alt{background:var(--green)} button.dim{background:var(--edge)}
+button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.help{font-size:clamp(7px,1.2vw,10px);color:var(--dim);text-align:center;line-height:1.9}
+.help kbd{color:var(--gold);font:inherit}
+dialog{background:var(--panel);color:var(--ink);border:4px solid var(--edge);padding:16px;max-width:min(92vw,760px);
+  font-family:inherit;font-size:10px;line-height:1.9}
+dialog::backdrop{background:rgba(0,0,0,.75)}
+dialog h3{margin:0 0 10px;color:var(--gold);font-size:13px}
+dialog ol{margin:0 0 12px;padding-left:22px}
+dialog pre{background:#05050f;border:2px solid var(--edge);padding:10px;overflow:auto;max-height:44vh;
+  font-family:"Courier New",monospace;font-size:12px;line-height:1.45;color:#cfe8ff;margin:0 0 12px}
+dialog pre mark{background:none;color:var(--gold)}
+@media (prefers-reduced-motion:reduce){.blink,.pop.go{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<div class="cab">
+  <div class="hud">
+    <h1>SLEIGH RUN</h1>
+    <div class="stat"><b>SCORE</b><span id="score">0000</span></div>
+    <div class="stat"><b>DROPS</b><span id="drops">00</span></div>
+    <div class="leds" id="leds" title="What the micro:bit LEDs are showing"></div>
+    <div class="stat"><b>LINK</b><span id="status" class="bad">OFFLINE</span></div>
+  </div>
+
+  <div class="screen">
+    <canvas id="game" width="320" height="288"></canvas>
+    <div class="scan"></div>
+    <div class="pop" id="pop"></div>
+    <div class="overlay" id="overlay">
+      <h2>SLEIGH<br>RUN</h2>
+      <p>Santa is on his round. Drop a present down every chimney.<br>The micro:bit runs the game. This screen shows it.</p>
+      <div class="row">
+        <button id="btnConnect">CONNECT MICRO:BIT</button>
+        <button id="btnDemo" class="alt">DEMO MODE</button>
+      </div>
+      <p class="blink">PRESS A+B TO DROP</p>
+      <p id="note"></p>
+    </div>
+  </div>
+
+  <div class="row">
+    <button id="btnConnect2">CONNECT</button>
+    <button id="btnDemo2" class="alt">DEMO</button>
+    <button id="btnCode" class="dim">MICRO:BIT CODE</button>
+    <button id="btnSound" class="dim">SOUND ON</button>
+  </div>
+  <div class="help">MICRO:BIT: PRESS <kbd>A+B</kbd> TOGETHER TO DROP &nbsp; DEMO: PRESS <kbd>SPACE</kbd></div>
+</div>
+
+<dialog id="codeDlg">
+  <h3>MICRO:BIT CODE</h3>
+  <ol>
+    <li>Open your Santa project in MakeCode.</li>
+    <li>Add one more <b>forever</b> block with <b>serial write numbers</b> and a <b>pause 50</b> (the yellow lines below). Or switch to JavaScript and paste everything.</li>
+    <li>Download to the micro:bit and leave the USB cable in.</li>
+    <li>Close the MakeCode tab, then press CONNECT here in Chrome or Edge.</li>
+  </ol>
+  <pre id="code"></pre>
+  <div class="row"><button id="btnCopy">COPY CODE</button><button id="btnClose" class="dim">CLOSE</button></div>
+</dialog>
+
+<script>
+"use strict";
+/* ============================================================
+   SLEIGH RUN
+   The micro:bit runs the whole game and sends nine numbers
+   down the USB cable about 20 times a second:
+   santaX, santaY, presentX, presentY, chimneyX, chimneyY,
+   reindeerX, reindeerY, score
+   This page only draws what the micro:bit says.
+   ============================================================ */
+
+const MAKECODE = `input.onButtonPressed(Button.AB, function () {
+    for (let index = 0; index < 4; index++) {
+        basic.pause(200)
+        Present.change(LedSpriteProperty.Y, 1)
+    }
+    if (Present.get(LedSpriteProperty.Y) == 4) {
+        basic.pause(500)
+        Present.set(LedSpriteProperty.Y, Santa.get(LedSpriteProperty.Y))
+    }
+    if (Present.get(LedSpriteProperty.X) == Chimney.get(LedSpriteProperty.X)) {
+        game.addScore(1)
+    }
+})
+let Reindeer: game.LedSprite = null
+let Chimney: game.LedSprite = null
+let Present: game.LedSprite = null
+let Santa: game.LedSprite = null
+Santa = game.createSprite(2, 0)
+Present = game.createSprite(Santa.get(LedSpriteProperty.X), Santa.get(LedSpriteProperty.Y))
+Chimney = game.createSprite(4, 4)
+Reindeer = game.createSprite(Santa.get(LedSpriteProperty.X) + 1, Santa.get(LedSpriteProperty.Y))
+Reindeer.set(LedSpriteProperty.Blink, 8)
+basic.forever(function () {
+    Reindeer.change(LedSpriteProperty.X, 1)
+    basic.pause(500)
+    Reindeer.change(LedSpriteProperty.X, -1)
+    basic.pause(500)
+})
+basic.forever(function () {
+    basic.pause(500)
+    Chimney.change(LedSpriteProperty.X, -1)
+    if (Chimney.get(LedSpriteProperty.X) == 0) {
+        basic.pause(500)
+        Chimney.set(LedSpriteProperty.X, 4)
+    }
+})
+@@// NEW: send every sprite position and the score to the website
+basic.forever(function () {
+    serial.writeNumbers([
+    Santa.get(LedSpriteProperty.X),
+    Santa.get(LedSpriteProperty.Y),
+    Present.get(LedSpriteProperty.X),
+    Present.get(LedSpriteProperty.Y),
+    Chimney.get(LedSpriteProperty.X),
+    Chimney.get(LedSpriteProperty.Y),
+    Reindeer.get(LedSpriteProperty.X),
+    Reindeer.get(LedSpriteProperty.Y),
+    game.score()
+    ])
+    basic.pause(50)
+})@@`;
+
+/* ---------- screen setup ---------- */
+const W = 320, H = 288, CELL = 64, ROW = 48, SC = 2;
+const cv = document.getElementById('game');
+const g = cv.getContext('2d');
+g.imageSmoothingEnabled = false;
+const $ = id => document.getElementById(id);
+
+/* ---------- pixel art ---------- */
+const PAL = {R:'#e4313b',D:'#9c1c28',W:'#f4f4e8',S:'#f2b98a',K:'#14142b',G:'#ffcf40',
+             B:'#6b3f1d',T:'#a8672f',L:'#c98a4b',O:'#ff3b3b',N:'#2fa84f',E:'#1f7a3a'};
+function sprite(rows){
+  const w = Math.max(...rows.map(r => r.length));
+  const c = document.createElement('canvas'); c.width = w*SC; c.height = rows.length*SC;
+  const x = c.getContext('2d');
+  rows.forEach((r,j) => [...r].forEach((ch,i) => { if (PAL[ch]) { x.fillStyle = PAL[ch]; x.fillRect(i*SC,j*SC,SC,SC); } }));
+  return c;
+}
+const SLEIGH = sprite([
+  "..........WW",
+  ".........RRRW",
+  "........RRRRR",
+  ".......RRRRRRR",
+  ".......WWWWWWW",
+  "..BB....SSSSSS",
+  ".BBBB...SKSSKS",
+  "BBBBBB..SSSOSS",
+  "BBBBBB..WWWWWW",
+  "DBBBBB.WWWWWWWW.......GG",
+  "DDBBBBRRRWWWWRRR.....GG",
+  "DDDDDDDDDDDDDDDDDDDDGG",
+  "DRRRRRRRRRRRRRRRRRRRD",
+  "DRRGGGGGGGGGGGGGGGRRD",
+  ".RRRRRRRRRRRRRRRRRRR",
+  "..RRRRRRRRRRRRRRRRR",
+  "....K......K.....K.....G",
+  "..GGGGGGGGGGGGGGGGGGGGG"
+]);
+const DEER_TOP = [
+  "..............B...B",
+  "..............BB.BB",
+  "...............BBB",
+  "..............TTTT",
+  ".............TTTKT",
+  ".............TTTTTTO",
+  "..TTTTTTTTTTTTTTTT",
+  ".WTTTTTTTTTTTTTT",
+  ".WTTTTTTTTTTTTTT",
+  "..TTTLLLLLLLTTTT",
+  "..TTTTTTTTTTTTT"
+];
+const DEER = [
+  sprite(DEER_TOP.concat(["..TT.TT....TT.TT","..TT.TT....TT.TT","..T..T.....T..T","..K..K.....K..K"])),
+  sprite(DEER_TOP.concat([".TT...TT..TT...TT","TT.....TTTT.....TT","T......T..T......T","K......K..K......K"]))
+];
+const PRESENT = sprite([
+  "..GG..GG",
+  "...GGGG",
+  "NNNNGGNNNN",
+  "NNNNGGNNNN",
+  "GGGGGGGGGG",
+  "NNNNGGNNNN",
+  "NNNNGGNNNN",
+  "EEEEGGEEEE"
+]);
+
+/* ---------- game state (straight from the micro:bit) ---------- */
+const st  = {sx:2, sy:0, px:2, py:0, cx:4, cy:4, rx:3, ry:0, score:0};
+const vis = {scroll:0, rx:3, py:0, extra:0, landed:false, inHouse:false};
+let have = false, steps = 0, drops = 0, lastScoreAt = -9999, missTimer = null;
+const lit = new Set();           // houses that got a present
+const parts = [];                // sparkles and puffs
+const flakes = Array.from({length:46}, (_,i) => ({x:hash(i)%W, y:hash(i+99)%H, s:1+hash(i+7)%2, v:14+hash(i+3)%20}));
+
+function hash(n){ n = (n|0) * 2654435761 >>> 0; n ^= n >>> 15; n = Math.imul(n, 2246822519) >>> 0; n ^= n >>> 13; return n >>> 0; }
+const mod = (a,n) => ((a % n) + n) % n;
+const clamp = v => Math.max(0, Math.min(4, v));
+const approach = (a,b,d) => a < b ? Math.min(b, a+d) : Math.max(b, a-d);
+
+function applyState(n){
+  if (!have) {
+    Object.assign(st, n); vis.rx = n.rx; vis.py = n.py; have = true; hud(); return;
+  }
+  if (n.cx !== st.cx) steps += mod(st.cx - n.cx, 5);          // the street moved on
+  if (n.py > st.py && st.py === st.sy) { drops++; sfx.drop(); } // present let go
+  if (n.py < st.py) {                                          // present back in the sleigh
+    vis.py = n.py; vis.extra = 0; vis.landed = false;
+    clearTimeout(missTimer);
+    missTimer = setTimeout(() => { if (performance.now() - lastScoreAt > 600) pop('MISSED!', 'miss'); }, 300);
+  }
+  if (n.score > st.score) {
+    lastScoreAt = performance.now();
+    lit.add(n.cx + steps);
+    pop('+1 DELIVERED!', 'hit'); sfx.score();
+    burst((n.cx + .5) * CELL, 200, 18, ['#ffcf40','#f4f4e8','#e4313b']);
+  }
+  if (n.score < st.score) { lit.clear(); drops = 0; }          // micro:bit was reset
+  Object.assign(st, n); hud();
+}
+
+function houseAtColumn(col){
+  const cell = (st.cx + steps) - vis.scroll;                   // where the chimney is on screen
+  return Math.abs(cell - col) < 0.5;
+}
+
+/* ---------- HUD ---------- */
+const ledEls = [];
+for (let i = 0; i < 25; i++) { const e = document.createElement('i'); $('leds').appendChild(e); ledEls.push(e); }
+function hud(){
+  $('score').textContent = String(st.score).padStart(4,'0');
+  $('drops').textContent = String(drops).padStart(2,'0');
+}
+function leds(t){
+  const on = new Set();
+  on.add(st.sy*5 + st.sx); on.add(st.py*5 + st.px); on.add(st.cy*5 + st.cx);
+  if (Math.floor(t*8) % 2) on.add(st.ry*5 + st.rx);            // the reindeer blinks
+  ledEls.forEach((e,i) => e.classList.toggle('on', on.has(i)));
+}
+function pop(text, cls){
+  const p = $('pop'); p.textContent = text; p.className = 'pop ' + cls;
+  void p.offsetWidth; p.classList.add('go');
+}
+function setStatus(text, cls){ const s = $('status'); s.textContent = text; s.className = cls; }
+
+/* ---------- sound ---------- */
+let actx = null, soundOn = true;
+function beep(f, dur, when = 0, type = 'square', vol = 0.05){
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), a = actx.createGain(), t0 = actx.currentTime + when;
+    o.type = type; o.frequency.setValueAtTime(f, t0);
+    a.gain.setValueAtTime(vol, t0); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(a); a.connect(actx.destination); o.start(t0); o.stop(t0 + dur);
+  } catch (e) {}
+}
+const sfx = {
+  drop:  () => [880,740,620,520].forEach((f,i) => beep(f, .09, i*.07)),
+  score: () => [523,659,784,1047,1319].forEach((f,i) => beep(f, .12, i*.08)),
+  plop:  () => { beep(220,.08); beep(330,.1,.06); },
+  thud:  () => beep(90, .18, 0, 'triangle', .12)
+};
+
+/* ---------- particles ---------- */
+function burst(x, y, n, cols){
+  for (let i = 0; i < n; i++) parts.push({x, y, vx:(Math.random()-.5)*90, vy:-Math.random()*90-10,
+    life:.5+Math.random()*.5, c:cols[i % cols.length], s:2});
+}
+
+/* ---------- update ---------- */
+function update(dt, t){
+  const gap = steps - vis.scroll;
+  vis.scroll = approach(vis.scroll, steps, dt * (gap > 2 ? 30 : 6));
+  vis.rx = approach(vis.rx, st.rx, dt * 6);
+  if (st.py > vis.py) vis.py = approach(vis.py, st.py, dt * 6);
+  if (st.py >= 4 && vis.py >= 4 && !vis.landed) {
+    vis.landed = true; vis.inHouse = houseAtColumn(st.px);
+    if (vis.inHouse) { sfx.plop(); burst((st.px+.5)*CELL, 198, 8, ['#8a8fc4','#f4f4e8']); }
+    else sfx.thud();
+  }
+  if (vis.landed && !vis.inHouse) {
+    const was = vis.extra; vis.extra = approach(vis.extra, 1, dt * 7);
+    if (was < 1 && vis.extra >= 1) burst((st.px+.5)*CELL, 268, 8, ['#f4f4e8']);
+  }
+  if (have && Math.random() < dt * 14) parts.push({x:st.sx*CELL+8, y:st.sy*ROW+30+Math.random()*10,
+    vx:-40-Math.random()*30, vy:(Math.random()-.5)*10, life:.5, c:Math.random()<.5?'#ffcf40':'#f4f4e8', s:2});
+  for (let i = parts.length-1; i >= 0; i--) {
+    const p = parts[i]; p.life -= dt; p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 120*dt;
+    if (p.life <= 0) parts.splice(i,1);
+  }
+  flakes.forEach(f => { f.y += f.v*dt; f.x -= (10 + f.v*.4)*dt; if (f.y > H) f.y = -2; if (f.x < -2) f.x = W; });
+}
+
+/* ---------- drawing ---------- */
+const R = (x,y,w,h,c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+function disc(cx, cy, r, c){ for (let y = -r; y <= r; y += 2) { const w = Math.floor(Math.sqrt(r*r - y*y)/2)*2; R(cx-w, cy+y, w*2, 2, c); } }
+
+function drawSky(t){
+  const bands = ['#07071c','#0b0b2a','#101038','#161646','#1d1b54','#272263','#322a70'];
+  bands.forEach((c,i) => R(0, i*40, W, 40, c));
+  for (let i = 0; i < 44; i++) {
+    const x = hash(i*3+1) % W, y = hash(i*3+2) % 190;
+    if ((Math.floor(t*2) + hash(i)) % 5) R(x, y, hash(i+50)%3 ? 1 : 2, hash(i+50)%3 ? 1 : 2, i%7 ? '#f4f4e8' : '#ffcf40');
+  }
+  disc(52, 112, 18, '#f4f4e8'); disc(46, 106, 4, '#d4d4c4'); disc(58, 118, 3, '#d4d4c4');
+}
+function drawFar(){
+  const off = vis.scroll * CELL * 0.12;                                   // far hills move slowly
+  for (let x = 0; x < W; x += 2) {
+    const wx = x + off;
+    const h = 34 + Math.round((Math.sin(wx*.021)*16 + Math.sin(wx*.057)*9) / 2) * 2;
+    R(x, 250-h, 2, h, '#151845'); if (h > 46) R(x, 250-h, 2, 4, '#8a8fc4');
+  }
+  const off2 = vis.scroll * CELL * 0.4;                                   // town moves a bit faster
+  const first = Math.floor(off2 / 26) - 1;
+  for (let b = first; b < first + 15; b++) {
+    const x = b*26 - off2, h = 22 + hash(b) % 30;
+    R(x, 268-h, 24, h, '#0d0f30');
+    for (let k = 0; k < 4; k++) if (hash(b*9+k) % 3 === 0) R(x + 4 + (k%2)*10, 268-h + 5 + (k>>1)*10, 3, 4, '#c79a2e');
+  }
+}
+function drawGround(){
+  R(0, 266, W, 10, '#f4f4e8'); R(0, 274, W, 2, '#b9c0e6'); R(0, 276, W, 12, '#1b1d3a');
+  const o = mod(vis.scroll * CELL, 32);
+  for (let x = -o; x < W; x += 32) R(x, 281, 14, 2, '#ffcf40');
+}
+function drawTree(cx){
+  R(cx-2, 258, 4, 10, PAL.B);
+  [[32,246],[24,234],[16,222]].forEach(([w,y]) => { R(cx-w/2, y, w, 12, '#1f7a3a'); R(cx-w/2, y, w, 3, '#f4f4e8'); R(cx-w/2+4, y+3, 4, 2, '#f4f4e8'); });
+  R(cx-2, 216, 4, 6, '#ffcf40');
+}
+function drawSnowman(cx){
+  R(cx-9, 252, 18, 16, '#f4f4e8'); R(cx-6, 240, 12, 12, '#f4f4e8');
+  R(cx-7, 236, 14, 2, PAL.K); R(cx-5, 228, 10, 8, PAL.K);
+  R(cx-3, 243, 2, 2, PAL.K); R(cx+2, 243, 2, 2, PAL.K); R(cx, 246, 6, 2, '#ff8a3b');
+  R(cx-6, 251, 12, 2, PAL.R); R(cx-1, 256, 2, 2, PAL.K); R(cx-1, 261, 2, 2, PAL.K);
+}
+function drawLamp(cx, t){
+  R(cx-1, 236, 2, 32, '#0d0f30'); R(cx-5, 228, 10, 2, '#0d0f30');
+  R(cx-4, 230, 8, 8, '#ffcf40'); R(cx-6, 232, 12, 4, 'rgba(255,207,64,.35)'); R(cx-4, 226, 8, 2, '#f4f4e8');
+}
+function drawHouse(x, on, w){
+  const walls = ['#8a3b2e','#3f5d8a','#7a5a2e','#5b3a78'][hash(w) % 4];
+  R(x+8, 232, 48, 36, walls); R(x+8, 264, 48, 4, 'rgba(0,0,0,.3)');
+  for (let i = 0; i < 6; i++) { R(x+2+i*4, 226-i*4, 60-i*8, 6, '#f4f4e8'); }      // snow on the roof
+  for (let i = 0; i < 6; i++) { R(x+4+i*4, 228-i*4, 56-i*8, 4, '#2b2f6e'); }      // roof tiles
+  R(x+20, 200, 24, 26, '#b5523b'); R(x+20, 208, 24, 2, '#7a2f22'); R(x+20, 216, 24, 2, '#7a2f22');
+  R(x+30, 202, 2, 6, '#7a2f22'); R(x+26, 210, 2, 6, '#7a2f22'); R(x+36, 210, 2, 6, '#7a2f22');
+  R(x+18, 196, 28, 5, '#f4f4e8');                                                   // snowy chimney top
+  const win = on ? '#ffcf40' : '#14142b';
+  [[14,240],[40,240]].forEach(([dx,dy]) => { R(x+dx-1, dy-1, 12, 12, '#f4f4e8'); R(x+dx, dy, 10, 10, win);
+    R(x+dx+4, dy, 2, 10, '#f4f4e8'); R(x+dx, dy+4, 10, 2, '#f4f4e8'); });
+  R(x+27, 250, 10, 18, '#3b2416'); R(x+34, 259, 2, 2, '#ffcf40');
+  if (on) { R(x+29, 252, 6, 6, '#2fa84f'); R(x+31, 254, 2, 2, '#e4313b'); R(x+12, 236, 40, 2, 'rgba(255,207,64,.5)'); }
+}
+function drawStreet(t, layer){
+  const houseMod = mod(st.cx + steps, 5);
+  const first = Math.floor(vis.scroll) - 1;
+  for (let w = first; w < first + 8; w++) {
+    const x = (w - vis.scroll) * CELL, isHouse = mod(w,5) === houseMod;
+    if (layer === 'house' && isHouse) drawHouse(x, lit.has(w), w);
+    if (layer === 'scenery' && !isHouse) {
+      const k = hash(w + 1000) % 6, cx = x + 32;
+      if (k < 2) drawTree(cx); else if (k === 2) drawSnowman(cx); else if (k === 3) drawLamp(cx, t);
+      else if (k === 4) { drawTree(cx-16); drawLamp(cx+18, t); }
+    }
+  }
+}
+function drawPresent(){
+  if (!(vis.py > st.sy + 0.05)) return;                        // still in the sleigh
+  const x = st.px*CELL + 32 - PRESENT.width/2;
+  const y = vis.py*ROW + 24 + vis.extra*36 - PRESENT.height/2;
+  g.drawImage(PRESENT, Math.round(x), Math.round(y));
+}
+function drawSleigh(t){
+  const bob = Math.round(Math.sin(t*4)) , sx = st.sx*CELL + 6, sy = st.sy*ROW + 8 + bob;
+  const dx = vis.rx*CELL + 10, dy = st.ry*ROW + 14 - bob;
+  R(sx + 44, sy + 22, Math.max(0, dx - sx - 40), 2, PAL.B);    // reins
+  g.drawImage(SLEIGH, Math.round(sx), sy);
+  g.drawImage(DEER[Math.floor(t*7) % 2], Math.round(dx), dy);
+  if (Math.floor(t*8) % 2) { R(dx+36, dy+8, 8, 8, 'rgba(255,59,59,.45)'); R(dx+38, dy+6, 4, 12, 'rgba(255,59,59,.45)'); }
+}
+function draw(t){
+  drawSky(t); drawFar(); drawGround();
+  drawStreet(t, 'scenery'); drawPresent(); drawStreet(t, 'house'); drawSleigh(t);
+  parts.forEach(p => R(p.x, p.y, p.s, p.s, p.c));
+  flakes.forEach(f => R(f.x, f.y, f.s, f.s, '#f4f4e8'));
+}
+
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(.1, (now - last) / 1000), t = now / 1000; last = now;
+  update(dt, t); draw(t); leds(t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- micro:bit over USB (Web Serial) ---------- */
+let port = null, reader = null, lastLine = 0, watchdog = null;
+function handleLine(line){
+  const v = line.trim().split(',').map(Number);
+  if (v.length !== 9 || v.some(n => !Number.isFinite(n))) return;   // ignore anything that is not our nine numbers
+  lastLine = performance.now();
+  applyState({sx:v[0], sy:v[1], px:v[2], py:v[3], cx:v[4], cy:v[5], rx:v[6], ry:v[7], score:v[8]});
+}
+async function connect(){
+  if (!('serial' in navigator)) { $('note').textContent = 'THIS BROWSER CANNOT TALK TO A MICRO:BIT. USE CHROME OR EDGE.'; setStatus('NO SERIAL','bad'); return; }
+  try {
+    stopDemo(); await disconnect();
+    port = await navigator.serial.requestPort({filters:[{usbVendorId:0x0d28}]});
+    await port.open({baudRate:115200});
+    resetGame(); $('overlay').hidden = true; $('overlay').style.display = 'none';
+    setStatus('WAITING','demo'); lastLine = 0;
+    clearInterval(watchdog);
+    watchdog = setInterval(() => {
+      if (!port) return;
+      setStatus(performance.now() - lastLine < 1500 && lastLine ? 'MICRO:BIT' : 'NO DATA', performance.now() - lastLine < 1500 && lastLine ? 'ok' : 'bad');
+    }, 500);
+    const dec = new TextDecoder(); let buf = '';
+    reader = port.readable.getReader();
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, {stream:true});
+      let i; while ((i = buf.indexOf('\n')) >= 0) { handleLine(buf.slice(0,i)); buf = buf.slice(i+1); }
+      if (buf.length > 400) buf = '';
+    }
+  } catch (e) {
+    if (e && e.name !== 'NotFoundError') { $('note').textContent = 'COULD NOT OPEN THE MICRO:BIT. CLOSE MAKECODE AND TRY AGAIN.'; }
+  }
+  if (port) { setStatus('OFFLINE','bad'); await disconnect(); }
+}
+async function disconnect(){
+  clearInterval(watchdog);
+  try { if (reader) { await reader.cancel(); reader.releaseLock(); } } catch (e) {}
+  try { if (port) await port.close(); } catch (e) {}
+  reader = null; port = null;
+}
+if ('serial' in navigator) navigator.serial.addEventListener('disconnect', () => { setStatus('UNPLUGGED','bad'); disconnect(); });
+
+function resetGame(){
+  have = false; steps = 0; drops = 0; lit.clear(); parts.length = 0;
+  Object.assign(vis, {scroll:0, rx:3, py:0, extra:0, landed:false, inHouse:false});
+  Object.assign(st, {sx:2, sy:0, px:2, py:0, cx:4, cy:4, rx:3, ry:0, score:0}); hud();
+}
+
+/* ---------- demo mode: the same program, run in the browser ---------- */
+let simId = 0, sim = null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function startDemo(){
+  await disconnect(); resetGame();
+  const id = ++simId, s = sim = {sx:2, sy:0, px:2, py:0, cx:4, cy:4, rx:3, ry:0, score:0};
+  $('overlay').style.display = 'none'; setStatus('DEMO','demo');
+  (async () => { while (simId === id) { s.rx = clamp(s.rx+1); await sleep(500); s.rx = clamp(s.rx-1); await sleep(500); } })();
+  (async () => { while (simId === id) { await sleep(500); s.cx = clamp(s.cx-1); if (s.cx === 0) { await sleep(500); s.cx = 4; } } })();
+  (async () => { while (simId === id) { applyState({...s}); await sleep(50); } })();
+}
+function stopDemo(){ simId++; sim = null; }
+async function demoAB(){
+  const s = sim; if (!s) return;
+  for (let i = 0; i < 4; i++) { await sleep(200); s.py = clamp(s.py+1); }
+  if (s.py === 4) { await sleep(500); s.py = s.sy; }
+  if (s.px === s.cx) s.score += 1;
+}
+
+/* ---------- buttons ---------- */
+['btnConnect','btnConnect2'].forEach(id => $(id).onclick = connect);
+['btnDemo','btnDemo2'].forEach(id => $(id).onclick = startDemo);
+$('btnSound').onclick = e => { soundOn = !soundOn; e.target.textContent = soundOn ? 'SOUND ON' : 'SOUND OFF'; };
+$('btnCode').onclick = () => $('codeDlg').showModal();
+$('btnClose').onclick = () => $('codeDlg').close();
+$('btnCopy').onclick = async e => {
+  const text = MAKECODE.replace(/@@/g,'');
+  try { await navigator.clipboard.writeText(text); e.target.textContent = 'COPIED'; }
+  catch (err) { const r = document.createRange(); r.selectNodeContents($('code')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); e.target.textContent = 'SELECTED: PRESS CTRL+C'; }
+};
+{ // show the code, with the new lines highlighted
+  const [a, b] = MAKECODE.split('@@'), pre = $('code'), m = document.createElement('mark');
+  pre.append(a); m.textContent = b; pre.append(m);
+}
+addEventListener('keydown', e => {
+  if (e.code === 'Space' && sim && !$('codeDlg').open) { e.preventDefault(); if (!e.repeat) demoAB(); }
+});
+</script>
+</body>
+</html>

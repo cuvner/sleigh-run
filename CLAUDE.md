@@ -1,0 +1,48 @@
+# Sleigh Run
+
+A retro 8-bit Santa delivery game for Year 8 Computing. A BBC micro:bit runs the game. This web page draws it.
+
+## What this project is
+
+- `index.html` is the whole site. One file with HTML, CSS and JavaScript. No build step, no dependencies, no frameworks.
+- The micro:bit runs a MakeCode program with four LED sprites (Santa, Present, Chimney, Reindeer) and is the game engine.
+- The page connects over USB with the Web Serial API and only draws what the micro:bit sends.
+- A demo mode runs the same logic in the browser, with Space as A+B.
+
+## Serial protocol
+
+The micro:bit sends one line about every 50 ms at 115200 baud, using `serial.writeNumbers`:
+
+```
+santaX,santaY,presentX,presentY,chimneyX,chimneyY,reindeerX,reindeerY,score
+```
+
+All positions are 0 to 4 on the 5x5 LED grid. `handleLine()` ignores any line that is not nine numbers. `applyState()` turns each line into scrolling, sounds and score popups.
+
+The full MakeCode program is stored in the `MAKECODE` constant in `index.html` and is shown to students by the MICRO:BIT CODE button.
+
+## Rules for changes
+
+- Keep it a single `index.html`. Students will read the source, so keep the code plain and commented.
+- Do not change the students' micro:bit program logic. The only addition is the `forever` block that writes the nine numbers. The late score check (after the 500 ms pause, x only) is known and left in on purpose as a debugging task.
+- The micro:bit stays the source of truth. The page must not invent score or positions.
+- Keep the look: 320x288 canvas scaled up with pixelated rendering, sprites drawn from text pixel maps, limited palette, scanlines.
+- If the protocol changes, update `MAKECODE`, `handleLine()`, the demo functions and this file together.
+- UK English. Audience is 12 to 13 year olds.
+- Web Serial needs Chrome or Edge on desktop and a secure context. GitHub Pages is HTTPS, so it works there.
+
+## Testing
+
+- Open `index.html` in Chrome and press DEMO. Press Space when the chimney appears on the right. Score should go to 0001.
+- With Playwright, load the file, click `#btnDemo`, wait for `sim.cx === 4`, press Space, wait 1.5 s, then check `st.score === 1` and no console errors.
+- The real micro:bit link can only be tested by a person with a micro:bit plugged in. Say so plainly and do not claim it is tested.
+
+## First task: put this on GitHub
+
+1. Run `git init` in this folder if it is not already a repo. Use `main` as the branch.
+2. Add a `README.md` for teachers and students: what the game is, how to add the serial block in MakeCode, how to connect, and the Chrome or Edge requirement.
+3. Add a `makecode/sleigh-run.ts` file with the program from the `MAKECODE` constant (without the `@@` markers).
+4. Add a `.gitignore` with `.DS_Store`.
+5. Commit, then ask Chris before creating the GitHub repo. Check the repo name (suggest `sleigh-run`) and whether it should be public.
+6. Create the repo with `gh repo create`, push, and turn on GitHub Pages from the `main` branch root.
+7. Report the live URL and confirm demo mode loads there.
