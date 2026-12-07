@@ -47,5 +47,5 @@ basic.forever(function () {
     Reindeer.get(LedSpriteProperty.Y),
     game.score()
     ])
-    basic.pause(50)
+    basic.pause(20)
 })

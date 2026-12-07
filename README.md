@@ -19,10 +19,10 @@ The full program is in [makecode/sleigh-run.ts](makecode/sleigh-run.ts). The new
 Steps in MakeCode:
 
 1. Open your Sleigh Run project at [makecode.microbit.org](https://makecode.microbit.org).
-2. Switch to **JavaScript** view and paste in the new `forever` block from the bottom of `sleigh-run.ts`, or build it from blocks: **Serial > serial write numbers** inside a **forever** loop, followed by **pause 50 ms**.
+2. Switch to **JavaScript** view and paste in the new `forever` block from the bottom of `sleigh-run.ts`, or build it from blocks: **Serial > serial write numbers** inside a **forever** loop, followed by **pause 20 ms**.
 3. Download the program to your micro:bit as usual.
 
-The micro:bit sends one line about every 50 ms at 115200 baud:
+The micro:bit sends one line about every 20 ms at 115200 baud:
 
 ```
 santaX,santaY,presentX,presentY,chimneyX,chimneyY,reindeerX,reindeerY,score

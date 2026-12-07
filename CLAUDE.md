@@ -11,7 +11,7 @@ A retro 8-bit Santa delivery game for Year 8 Computing. A BBC micro:bit runs the
 
 ## Serial protocol
 
-The micro:bit sends one line about every 50 ms at 115200 baud, using `serial.writeNumbers`:
+The micro:bit sends one line about every 20 ms at 115200 baud, using `serial.writeNumbers`:
 
 ```
 santaX,santaY,presentX,presentY,chimneyX,chimneyY,reindeerX,reindeerY,score

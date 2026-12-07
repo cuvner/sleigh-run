@@ -112,7 +112,7 @@ dialog pre mark{background:none;color:var(--gold)}
 /* ============================================================
    SLEIGH RUN
    The micro:bit runs the whole game and sends nine numbers
-   down the USB cable about 20 times a second:
+   down the USB cable about 50 times a second:
    santaX, santaY, presentX, presentY, chimneyX, chimneyY,
    reindeerX, reindeerY, score
    This page only draws what the micro:bit says.
@@ -167,7 +167,7 @@ basic.forever(function () {
     Reindeer.get(LedSpriteProperty.Y),
     game.score()
     ])
-    basic.pause(50)
+    basic.pause(20)
 })@@`;
 
 /* ---------- screen setup ---------- */
@@ -320,10 +320,12 @@ function burst(x, y, n, cols){
 
 /* ---------- update ---------- */
 function update(dt, t){
-  const gap = steps - vis.scroll;
-  vis.scroll = approach(vis.scroll, steps, dt * (gap > 2 ? 30 : 6));
-  vis.rx = approach(vis.rx, st.rx, dt * 6);
-  if (st.py > vis.py) vis.py = approach(vis.py, st.py, dt * 6);
+  // Sprites slide to where the micro:bit says they are. EASE is cells per
+  // second: 20 means one cell takes 50 ms, so the screen keeps up with the LEDs.
+  const EASE = 20, gap = steps - vis.scroll;
+  vis.scroll = approach(vis.scroll, steps, dt * (gap > 2 ? 40 : EASE));
+  vis.rx = approach(vis.rx, st.rx, dt * EASE);
+  if (st.py > vis.py) vis.py = approach(vis.py, st.py, dt * EASE);
   if (st.py >= 4 && vis.py >= 4 && !vis.landed) {
     vis.landed = true; vis.inHouse = houseAtColumn(st.px);
     if (vis.inHouse) { sfx.plop(); burst((st.px+.5)*CELL, 198, 8, ['#8a8fc4','#f4f4e8']); }
@@ -504,7 +506,7 @@ async function startDemo(){
   $('overlay').style.display = 'none'; setStatus('DEMO','demo');
   (async () => { while (simId === id) { s.rx = clamp(s.rx+1); await sleep(500); s.rx = clamp(s.rx-1); await sleep(500); } })();
   (async () => { while (simId === id) { await sleep(500); s.cx = clamp(s.cx-1); if (s.cx === 0) { await sleep(500); s.cx = 4; } } })();
-  (async () => { while (simId === id) { applyState({...s}); await sleep(50); } })();
+  (async () => { while (simId === id) { applyState({...s}); await sleep(20); } })();
 }
 function stopDemo(){ simId++; sim = null; }
 async function demoAB(){
