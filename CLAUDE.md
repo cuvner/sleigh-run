@@ -19,7 +19,7 @@ santaX,santaY,presentX,presentY,chimneyX,chimneyY,reindeerX,reindeerY,score
 
 All positions are 0 to 4 on the 5x5 LED grid. `handleLine()` ignores any line that is not nine numbers. `applyState()` turns each line into scrolling, sounds and score popups.
 
-The full MakeCode program is stored in the `MAKECODE` constant in `index.html` and is shown to students by the MICRO:BIT CODE button.
+The full MakeCode program is stored in the `MAKECODE` constant in `index.html` and is shown to students by the MICRO:BIT CODE button. `makecode/sleigh-run.ts` is the same program as a file. `makecode/sleigh-run-radio.ts` adds a radio listener for the optional remote in `makecode/remote.ts`; keep its game logic in step with the main program.
 
 ## Rules for changes
 

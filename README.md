@@ -32,6 +32,15 @@ All positions are 0 to 4.
 
 > Where is the score check? It runs the moment the present reaches the bottom row, before the 500 ms pause. Try moving it after the pause and see what goes wrong.
 
+## Optional: a radio remote
+
+A second micro:bit can be the controller, so one student holds the game micro:bit at the computer and another presses the button. Two micro:bits cannot use Bluetooth with each other in MakeCode, so this uses the **Radio** blocks instead.
+
+- Flash [makecode/sleigh-run-radio.ts](makecode/sleigh-run-radio.ts) onto the game micro:bit. It is the normal game plus a radio listener.
+- Flash [makecode/remote.ts](makecode/remote.ts) onto the remote micro:bit and run it from a battery pack. A+B sends `drop`.
+- Both programs set `radio.setGroup(1)`. Give each pair in the room its own group number, or every remote will drop every present.
+- The web page needs no change.
+
 ## Connecting the micro:bit to the web page
 
 1. Plug the micro:bit into the computer with a USB cable.
