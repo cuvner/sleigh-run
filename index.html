@@ -241,7 +241,16 @@ const PRESENT = sprite([
 
 /* ---------- game state (straight from the micro:bit) ---------- */
 const st  = {sx:2, sy:0, px:2, py:0, cx:4, cy:4, rx:3, ry:0, score:0};
-const vis = {scroll:0, rx:3, py:0, extra:0, landed:false, inHouse:false};
+// What the screen shows. The micro:bit tells us WHAT happened (the chimney
+// moved on, the present dropped, a point was scored). The browser decides
+// HOW to animate it, on its own smooth clock, so a late or missing serial
+// line never makes the picture jump.
+const vis = {scroll:0, py:0, extra:0, landed:false, inHouse:false};
+const SANTA_X = 2, SANTA_Y = 0;        // the sleigh never moves on the micro:bit
+// The micro:bit moves the chimney one cell every 500 ms, then rests for an
+// extra 500 ms when it reaches the left edge (x = 0) before it jumps back
+// to the right. So the street runs at 2 cells per second, and 1 cell per
+// second while the chimney sits at x = 0.
 let have = false, steps = 0, drops = 0, lastScoreAt = -9999, missTimer = null;
 const lit = new Set();           // houses that got a present
 const parts = [];                // sparkles and puffs
@@ -254,7 +263,7 @@ const approach = (a,b,d) => a < b ? Math.min(b, a+d) : Math.max(b, a-d);
 
 function applyState(n){
   if (!have) {
-    Object.assign(st, n); vis.rx = n.rx; vis.py = n.py; have = true; hud(); return;
+    Object.assign(st, n); vis.py = n.py; vis.scroll = 0; have = true; hud(); return;
   }
   if (n.cx !== st.cx) steps += mod(st.cx - n.cx, 5);          // the street moved on
   if (n.py > st.py && st.py === st.sy) { drops++; sfx.drop(); } // present let go
@@ -271,11 +280,6 @@ function applyState(n){
   }
   if (n.score < st.score) { lit.clear(); drops = 0; }          // micro:bit was reset
   Object.assign(st, n); hud();
-}
-
-function houseAtColumn(col){
-  const cell = (st.cx + steps) - vis.scroll;                   // where the chimney is on screen
-  return Math.abs(cell - col) < 0.5;
 }
 
 /* ---------- HUD ---------- */
@@ -324,14 +328,24 @@ function burst(x, y, n, cols){
 
 /* ---------- update ---------- */
 function update(dt, t){
-  // Sprites slide to where the micro:bit says they are. EASE is cells per
-  // second: 20 means one cell takes 50 ms, so the screen keeps up with the LEDs.
-  const EASE = 20, gap = steps - vis.scroll;
-  vis.scroll = approach(vis.scroll, steps, dt * (gap > 2 ? 40 : EASE));
-  vis.rx = approach(vis.rx, st.rx, dt * EASE);
-  if (st.py > vis.py) vis.py = approach(vis.py, st.py, dt * EASE);
+  // The street scrolls smoothly on the browser's clock at the micro:bit's
+  // rhythm (see SPEED above). `steps` is how many cells the micro:bit's
+  // chimney has moved so far; a weak pull towards it stops the two drifting
+  // apart over time without copying the micro:bit's half-second jerks.
+  // A gap of more than 2 cells means a reset or a long stall, so just jump.
+  if (have) {
+    const speed = st.cx === 0 ? 1 : 2, gap = (steps + 0.5) - vis.scroll;
+    if (Math.abs(gap) > 2) vis.scroll = steps + 0.5;
+    else vis.scroll += dt * (speed + gap * 0.3);
+  }
+  // The present falls smoothly at the micro:bit's rate (one cell per 200 ms,
+  // so 5 cells per second) but never more than one cell ahead of where the
+  // micro:bit says it is.
+  if (st.py > SANTA_Y && vis.py < 4) vis.py = Math.min(approach(vis.py, 4, dt * 5), st.py + 1);
   if (st.py >= 4 && vis.py >= 4 && !vis.landed) {
-    vis.landed = true; vis.inHouse = houseAtColumn(st.px);
+    // The micro:bit scores the present the moment it lands, so a point in
+    // the last second means it went down the chimney.
+    vis.landed = true; vis.inHouse = performance.now() - lastScoreAt < 1000;
     if (vis.inHouse) { sfx.plop(); burst((st.px+.5)*CELL, 198, 8, ['#8a8fc4','#f4f4e8']); }
     else sfx.thud();
   }
@@ -339,7 +353,7 @@ function update(dt, t){
     const was = vis.extra; vis.extra = approach(vis.extra, 1, dt * 7);
     if (was < 1 && vis.extra >= 1) burst((st.px+.5)*CELL, 268, 8, ['#f4f4e8']);
   }
-  if (have && Math.random() < dt * 14) parts.push({x:st.sx*CELL+8, y:st.sy*ROW+30+Math.random()*10,
+  if (have && Math.random() < dt * 14) parts.push({x:SANTA_X*CELL+8, y:SANTA_Y*ROW+30+Math.random()*10,
     vx:-40-Math.random()*30, vy:(Math.random()-.5)*10, life:.5, c:Math.random()<.5?'#ffcf40':'#f4f4e8', s:2});
   for (let i = parts.length-1; i >= 0; i--) {
     const p = parts[i]; p.life -= dt; p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 120*dt;
@@ -424,14 +438,15 @@ function drawStreet(t, layer){
   }
 }
 function drawPresent(){
-  if (!(vis.py > st.sy + 0.05)) return;                        // still in the sleigh
+  if (!(vis.py > SANTA_Y + 0.05)) return;                      // still in the sleigh
   const x = st.px*CELL + 32 - PRESENT.width/2;
   const y = vis.py*ROW + 24 + vis.extra*36 - PRESENT.height/2;
   g.drawImage(PRESENT, Math.round(x), Math.round(y));
 }
 function drawSleigh(t){
-  const bob = Math.round(Math.sin(t*4)) , sx = st.sx*CELL + 6, sy = st.sy*ROW + 8 + bob;
-  const dx = vis.rx*CELL + 10, dy = st.ry*ROW + 14 - bob;
+  // The reindeer hops between cells 3 and 4 every half second, like the LED does.
+  const bob = Math.round(Math.sin(t*4)) , sx = SANTA_X*CELL + 6, sy = SANTA_Y*ROW + 8 + bob;
+  const rx = 3 + (Math.floor(t*2) % 2), dx = rx*CELL + 10, dy = SANTA_Y*ROW + 14 - bob;
   R(sx + 44, sy + 22, Math.max(0, dx - sx - 40), 2, PAL.B);    // reins
   g.drawImage(SLEIGH, Math.round(sx), sy);
   g.drawImage(DEER[Math.floor(t*7) % 2], Math.round(dx), dy);
@@ -506,7 +521,7 @@ if ('serial' in navigator) navigator.serial.addEventListener('disconnect', () =>
 
 function resetGame(){
   have = false; steps = 0; drops = 0; lit.clear(); parts.length = 0;
-  Object.assign(vis, {scroll:0, rx:3, py:0, extra:0, landed:false, inHouse:false});
+  Object.assign(vis, {scroll:0, py:0, extra:0, landed:false, inHouse:false});
   Object.assign(st, {sx:2, sy:0, px:2, py:0, cx:4, cy:4, rx:3, ry:0, score:0}); hud();
 }
 

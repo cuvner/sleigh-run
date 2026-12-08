@@ -25,7 +25,7 @@ The full MakeCode program is stored in the `MAKECODE` constant in `index.html` a
 
 - Keep it a single `index.html`. Students will read the source, so keep the code plain and commented.
 - Do not change the students' micro:bit program logic. The additions are the `forever` block that writes the nine numbers, and the score check moved to the moment the present lands (it used to run after the 500 ms pause, so presents that visibly went down the chimney often scored nothing; Chris chose to fix it rather than keep it as a debugging task).
-- The micro:bit stays the source of truth. The page must not invent score or positions.
+- The micro:bit stays the source of truth for what happens: chimney steps, the drop, the score. The page must not invent score or events. It does animate on its own clock (the street scrolls at a steady 5 cells per 3 s pulled gently towards the micro:bit's step count, the reindeer hops on a timer, the present falls at 5 cells per second capped one cell ahead of the micro:bit), because copying each serial line directly made the picture jerk.
 - Keep the look: 320x288 canvas scaled up with pixelated rendering, sprites drawn from text pixel maps, limited palette, scanlines.
 - If the protocol changes, update `MAKECODE`, `handleLine()`, the demo functions and this file together.
 - UK English. Audience is 12 to 13 year olds.
