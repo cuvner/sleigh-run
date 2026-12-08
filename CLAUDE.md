@@ -17,7 +17,7 @@ The micro:bit sends one short line about every 40 ms at 9600 baud (the V1 drops 
 santaX,santaY,presentX,presentY,chimneyX,chimneyY,reindeerX,reindeerY,score
 ```
 
-All positions are 0 to 4 on the 5x5 LED grid. `handleLine()` ignores any line that is not nine numbers. `applyState()` turns each line into scrolling, sounds and score popups.
+All positions are 0 to 4 on the 5x5 LED grid. `handleLine()` only accepts a line of eight digits 0 to 4 plus a score, and only once the same line has arrived twice in a row (the micro:bit repeats each line about five times; a line with a lost character never repeats, so corrupted lines are dropped instead of making the screen jump). `applyState()` turns each line into scrolling, sounds and score popups.
 
 The full MakeCode program is stored in the `MAKECODE` constant in `index.html` and is shown to students by the MICRO:BIT CODE button. `makecode/sleigh-run.ts` is the same program as a file. `makecode/sleigh-run-radio.ts` adds a radio listener for the optional remote in `makecode/remote.ts`; keep its game logic in step with the main program.
 

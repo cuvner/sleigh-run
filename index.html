@@ -453,10 +453,19 @@ function frame(now){
 requestAnimationFrame(frame);
 
 /* ---------- micro:bit over USB (Web Serial) ---------- */
-let port = null, reader = null, lastLine = 0, watchdog = null;
+let port = null, reader = null, lastLine = 0, watchdog = null, prevLine = '';
 function handleLine(line){
-  const v = line.trim().split(',').map(Number);
-  if (v.length !== 9 || v.some(n => !Number.isFinite(n))) return;   // ignore anything that is not our nine numbers
+  line = line.trim();
+  // The USB link sometimes loses a character. A damaged line can still look
+  // like nine numbers (a lost digit reads as 0, a lost comma reads as 24),
+  // and that made the screen jump about. So two checks before we believe a line:
+  // 1. it must be exactly eight single digits (0 to 4) and then the score;
+  if (!/^[0-4](,[0-4]){7},\d+$/.test(line)) { prevLine = ''; return; }
+  // 2. the micro:bit repeats each line about five times before anything
+  //    moves, so we wait until we have seen the same line twice in a row.
+  //    A damaged line is never repeated, so it is thrown away.
+  if (line !== prevLine) { prevLine = line; return; }
+  const v = line.split(',').map(Number);
   lastLine = performance.now();
   applyState({sx:v[0], sy:v[1], px:v[2], py:v[3], cx:v[4], cy:v[5], rx:v[6], ry:v[7], score:v[8]});
 }
@@ -467,7 +476,7 @@ async function connect(){
     port = await navigator.serial.requestPort({filters:[{usbVendorId:0x0d28}]});
     await port.open({baudRate:9600});                       // must match serial.setBaudRate on the micro:bit
     resetGame(); $('overlay').hidden = true; $('overlay').style.display = 'none';
-    setStatus('WAITING','demo'); lastLine = 0;
+    setStatus('WAITING','demo'); lastLine = 0; prevLine = '';
     clearInterval(watchdog);
     watchdog = setInterval(() => {
       if (!port) return;
